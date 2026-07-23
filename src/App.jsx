@@ -112,7 +112,12 @@ function AdminDashboard({ session }) {
 
   return (
     <div className="p-6 max-w-4xl mx-auto">
-      <h1 className="text-2xl font-bold text-slate-800 mb-1" style={{fontFamily:"'Baloo 2', sans-serif"}}>Admin — Account Management</h1>
+      <div className="flex justify-between items-start mb-1">
+  <h1 className="text-2xl font-bold text-slate-800" style={{fontFamily:"'Baloo 2', sans-serif"}}>Admin — Account Management</h1>
+  <button onClick={() => supabase.auth.signOut()} className="flex items-center gap-1 text-sm font-bold text-slate-500 hover:text-slate-800 border-2 border-slate-200 rounded-lg px-3 py-2">
+    <LogOut size={14} /> Log out
+  </button>
+</div>
       <p className="text-slate-500 mb-6">Create a login for each board member. Share the email and password with them directly — they'll see only their own role's dashboard.</p>
 
       <form onSubmit={createUser} className="bg-white rounded-2xl border border-slate-200 p-6 mb-8 grid sm:grid-cols-2 gap-4">
