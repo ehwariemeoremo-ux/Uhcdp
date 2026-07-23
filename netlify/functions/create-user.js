@@ -1,13 +1,13 @@
 // Runs only on the server (Netlify Functions), never in the browser.
 // Uses the SUPABASE_SERVICE_ROLE_KEY, which must never be exposed to the frontend.
-const { createClient } = require("@supabase/supabase-js");
+import { createClient } from "@supabase/supabase-js";
 
 const supabaseAdmin = createClient(
   process.env.SUPABASE_URL,
   process.env.SUPABASE_SERVICE_ROLE_KEY
 );
 
-exports.handler = async (event) => {
+export const handler = async (event) => {
   if (event.httpMethod !== "POST") {
     return { statusCode: 405, body: "Method not allowed" };
   }
