@@ -2,7 +2,8 @@ import React, { useState, useEffect } from "react";
 import { supabase } from "./lib/supabaseClient";
 import {
   Home, FilePlus2, FolderOpen, ListChecks, TrendingUp, Wallet, Scale,
-  ShieldCheck, Flag, Users, ClipboardList, X, AlertTriangle, Building2, LogOut, UserPlus
+  ShieldCheck, Flag, Users, ClipboardList, X, AlertTriangle, Building2, LogOut, UserPlus,
+  Eye, EyeOff, CheckCircle2
 } from "lucide-react";
 
 const ROLE_LABEL = {
@@ -40,8 +41,10 @@ const fmtNaira = (n) => "₦" + Number(n || 0).toLocaleString();
 function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [mode, setMode] = useState("login"); // "login" | "forgot" | "sent"
 
   async function handleLogin(e) {
     e.preventDefault();
@@ -51,9 +54,20 @@ function LoginScreen() {
     setLoading(false);
   }
 
+  async function handleForgotPassword(e) {
+    e.preventDefault();
+    setError(""); setLoading(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin,
+    });
+    setLoading(false);
+    if (error) setError(error.message);
+    else setMode("sent");
+  }
+
   return (
     <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
-      <form onSubmit={handleLogin} className="bg-white rounded-2xl shadow-lg p-8 w-full max-w-md border border-slate-200">
+      <div className="bg-white rounded-2xl shadow-lg p-8 w-full max-w-md border border-slate-200">
         <div className="flex items-center gap-2 mb-6">
           <Building2 className="text-teal-600" size={32} />
           <div>
@@ -61,21 +75,102 @@ function LoginScreen() {
             <div className="text-xs text-slate-400">Uherevie Trust Community Development Project Platform</div>
           </div>
         </div>
-        <label className="block mb-4">
-          <span className="text-sm font-bold text-slate-700">Email</span>
-          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 w-full border-2 border-slate-200 rounded-xl px-4 py-3 text-lg focus:border-teal-500 focus:outline-none" />
+
+        {mode === "sent" ? (
+          <div className="text-center py-4">
+            <CheckCircle2 className="mx-auto text-emerald-600 mb-3" size={40} />
+            <p className="font-bold text-slate-800 mb-1">Check your email</p>
+            <p className="text-slate-500 text-sm mb-4">We've sent a password reset link to {email}.</p>
+            <button onClick={() => setMode("login")} className="text-teal-700 font-bold text-sm">← Back to Log In</button>
+          </div>
+        ) : mode === "forgot" ? (
+          <form onSubmit={handleForgotPassword}>
+            <p className="text-slate-500 text-sm mb-4">Enter your email and we'll send you a link to reset your password.</p>
+            <label className="block mb-6">
+              <span className="text-sm font-bold text-slate-700">Email</span>
+              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
+                className="mt-1 w-full border-2 border-slate-200 rounded-xl px-4 py-3 text-lg focus:border-teal-500 focus:outline-none" />
+            </label>
+            {error && <p className="text-rose-600 text-sm font-semibold mb-4">{error}</p>}
+            <button disabled={loading} className="w-full bg-teal-600 disabled:bg-slate-300 text-white font-bold text-lg py-3 rounded-xl hover:bg-teal-700">
+              {loading ? "Sending..." : "Send Reset Link"}
+            </button>
+            <button type="button" onClick={() => { setMode("login"); setError(""); }} className="w-full text-slate-500 font-bold text-sm mt-4">
+              ← Back to Log In
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleLogin}>
+            <label className="block mb-4">
+              <span className="text-sm font-bold text-slate-700">Email</span>
+              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
+                className="mt-1 w-full border-2 border-slate-200 rounded-xl px-4 py-3 text-lg focus:border-teal-500 focus:outline-none" />
+            </label>
+            <label className="block mb-2">
+              <span className="text-sm font-bold text-slate-700">Password</span>
+              <div className="relative mt-1">
+                <input type={showPassword ? "text" : "password"} required value={password} onChange={(e) => setPassword(e.target.value)}
+                  className="w-full border-2 border-slate-200 rounded-xl px-4 py-3 text-lg focus:border-teal-500 focus:outline-none pr-12" />
+                <button type="button" onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">
+                  {showPassword ? <EyeOff size={22} /> : <Eye size={22} />}
+                </button>
+              </div>
+            </label>
+            <div className="text-right mb-6">
+              <button type="button" onClick={() => { setMode("forgot"); setError(""); }} className="text-sm font-bold text-teal-700">
+                Forgot password?
+              </button>
+            </div>
+            {error && <p className="text-rose-600 text-sm font-semibold mb-4">{error}</p>}
+            <button disabled={loading} className="w-full bg-teal-600 disabled:bg-slate-300 text-white font-bold text-lg py-3 rounded-xl hover:bg-teal-700">
+              {loading ? "Signing in..." : "Log In"}
+            </button>
+            <p className="text-xs text-slate-400 mt-4">Don't have a login? Ask your Administrator to create one for you.</p>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- RESET PASSWORD (after clicking email link) ---------------- */
+function ResetPasswordScreen({ onDone }) {
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function handleUpdate(e) {
+    e.preventDefault();
+    setError(""); setLoading(true);
+    const { error } = await supabase.auth.updateUser({ password });
+    setLoading(false);
+    if (error) setError(error.message);
+    else onDone();
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
+      <form onSubmit={handleUpdate} className="bg-white rounded-2xl shadow-lg p-8 w-full max-w-md border border-slate-200">
+        <h2 className="text-xl font-bold text-slate-800 mb-1" style={{fontFamily:"'Baloo 2', sans-serif"}}>Set a new password</h2>
+        <p className="text-slate-500 text-sm mb-6">Choose a new password for your account.</p>
+        <label className="block mb-2">
+          <span className="text-sm font-bold text-slate-700">New Password</span>
+          <div className="relative mt-1">
+            <input type={showPassword ? "text" : "password"} required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)}
+              className="w-full border-2 border-slate-200 rounded-xl px-4 py-3 text-lg focus:border-teal-500 focus:outline-none pr-12" />
+            <button type="button" onClick={() => setShowPassword((v) => !v)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">
+              {showPassword ? <EyeOff size={22} /> : <Eye size={22} />}
+            </button>
+          </div>
         </label>
-        <label className="block mb-6">
-          <span className="text-sm font-bold text-slate-700">Password</span>
-          <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full border-2 border-slate-200 rounded-xl px-4 py-3 text-lg focus:border-teal-500 focus:outline-none" />
-        </label>
-        {error && <p className="text-rose-600 text-sm font-semibold mb-4">{error}</p>}
-        <button disabled={loading} className="w-full bg-teal-600 disabled:bg-slate-300 text-white font-bold text-lg py-3 rounded-xl hover:bg-teal-700">
-          {loading ? "Signing in..." : "Log In"}
+        {error && <p className="text-rose-600 text-sm font-semibold my-4">{error}</p>}
+        <button disabled={loading} className="w-full bg-teal-600 disabled:bg-slate-300 text-white font-bold text-lg py-3 rounded-xl hover:bg-teal-700 mt-6">
+          {loading ? "Saving..." : "Save New Password"}
         </button>
-        <p className="text-xs text-slate-400 mt-4">Don't have a login? Ask your Administrator to create one for you.</p>
       </form>
     </div>
   );
@@ -113,11 +208,11 @@ function AdminDashboard({ session }) {
   return (
     <div className="p-6 max-w-4xl mx-auto">
       <div className="flex justify-between items-start mb-1">
-  <h1 className="text-2xl font-bold text-slate-800" style={{fontFamily:"'Baloo 2', sans-serif"}}>Admin — Account Management</h1>
-  <button onClick={() => supabase.auth.signOut()} className="flex items-center gap-1 text-sm font-bold text-slate-500 hover:text-slate-800 border-2 border-slate-200 rounded-lg px-3 py-2">
-    <LogOut size={14} /> Log out
-  </button>
-</div>
+        <h1 className="text-2xl font-bold text-slate-800" style={{fontFamily:"'Baloo 2', sans-serif"}}>Admin — Account Management</h1>
+        <button onClick={() => supabase.auth.signOut()} className="flex items-center gap-1 text-sm font-bold text-slate-500 hover:text-slate-800 border-2 border-slate-200 rounded-lg px-3 py-2">
+          <LogOut size={14} /> Log out
+        </button>
+      </div>
       <p className="text-slate-500 mb-6">Create a login for each board member. Share the email and password with them directly — they'll see only their own role's dashboard.</p>
 
       <form onSubmit={createUser} className="bg-white rounded-2xl border border-slate-200 p-6 mb-8 grid sm:grid-cols-2 gap-4">
@@ -402,7 +497,7 @@ function ProjectModal({ projectId, profile, onClose }) {
             ))}
           </Section>
           <Section title={`Documents (${docs.length})`}>
-            {docs.map((d) => <p key={d.id} className="text-sm text-slate-600">📄 {d.name} — {d.description}</p>)}
+            {docs.map((d) => <DocLink key={d.id} d={d} />)}
           </Section>
           <Section title="Compliance & Legal">
             {compliance.map((c) => <p key={c.id} className="text-sm text-slate-600">{c.category}: {c.title} — {c.details} ({c.status})</p>)}
@@ -431,6 +526,20 @@ function ProjectModal({ projectId, profile, onClose }) {
 function Section({ title, children }) {
   return <div><h3 className="text-sm font-bold uppercase text-slate-500 mb-2">{title}</h3>{children}</div>;
 }
+function DocLink({ d }) {
+  const [url, setUrl] = useState(null);
+  useEffect(() => {
+    if (!d.file_path) return;
+    supabase.storage.from("documents").createSignedUrl(d.file_path, 3600)
+      .then(({ data }) => setUrl(data?.signedUrl || null));
+  }, [d.file_path]);
+  return (
+    <p className="text-sm text-slate-600">
+      📄 {url ? <a href={url} target="_blank" rel="noreferrer" className="text-teal-700 font-semibold underline">{d.name}</a> : d.name}
+      {" — "}{d.description}
+    </p>
+  );
+}
 function InfoGrid({ items }) {
   return <div className="grid sm:grid-cols-2 gap-2">{items.map(([l, v]) => <div key={l} className="text-sm"><span className="text-slate-400">{l}: </span><span className="font-semibold">{v}</span></div>)}</div>;
 }
@@ -451,6 +560,8 @@ function PMUPanel({ projectId, tech, milestones, docs, totalWeight, canSubmit, o
   const [t, setT] = useState(tech || { scope: "", summary: "", timeline_months: "", risks: "", assumptions: "" });
   const [m, setM] = useState({ title: "", start_date: "", end_date: "", weight: "" });
   const [doc, setDoc] = useState({ name: "", description: "" });
+  const [file, setFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
   const remaining = 100 - totalWeight;
 
   async function saveTech() {
@@ -463,9 +574,17 @@ function PMUPanel({ projectId, tech, milestones, docs, totalWeight, canSubmit, o
     setM({ title: "", start_date: "", end_date: "", weight: "" }); onRefresh();
   }
   async function addDoc() {
-    await supabase.from("documents").insert({ project_id: projectId, name: doc.name, description: doc.description });
+    if (!doc.name) return;
+    setUploading(true);
+    let file_path = null;
+    if (file) {
+      file_path = `${projectId}/${Date.now()}_${file.name}`;
+      const { error: upErr } = await supabase.storage.from("documents").upload(file_path, file);
+      if (upErr) { alert("Upload failed: " + upErr.message); setUploading(false); return; }
+    }
+    await supabase.from("documents").insert({ project_id: projectId, name: doc.name, description: doc.description, file_path });
     await onLog("DOCUMENT", `Uploaded "${doc.name}".`);
-    setDoc({ name: "", description: "" }); onRefresh();
+    setDoc({ name: "", description: "" }); setFile(null); setUploading(false); onRefresh();
   }
 
   return (
@@ -497,11 +616,14 @@ function PMUPanel({ projectId, tech, milestones, docs, totalWeight, canSubmit, o
 
       <div className="bg-amber-50 border-2 border-amber-200 rounded-xl p-4">
         <h4 className="font-bold text-amber-800 mb-2">Documents ({docs.length})</h4>
-        <div className="grid sm:grid-cols-3 gap-2">
+        <div className="grid sm:grid-cols-3 gap-2 mb-2">
           <input placeholder="Name" className="border-2 border-slate-200 rounded-lg px-3 py-2" value={doc.name} onChange={(e) => setDoc({ ...doc, name: e.target.value })} />
           <input placeholder="Description" className="border-2 border-slate-200 rounded-lg px-3 py-2" value={doc.description} onChange={(e) => setDoc({ ...doc, description: e.target.value })} />
-          <button disabled={!doc.name} onClick={addDoc} className="bg-amber-500 disabled:bg-slate-300 text-white font-bold px-4 py-2 rounded-lg">Upload</button>
+          <input type="file" onChange={(e) => setFile(e.target.files[0])} className="border-2 border-slate-200 rounded-lg px-2 py-1.5 text-sm bg-white" />
         </div>
+        <button disabled={!doc.name || uploading} onClick={addDoc} className="bg-amber-500 disabled:bg-slate-300 text-white font-bold px-4 py-2 rounded-lg">
+          {uploading ? "Uploading..." : "Upload"}
+        </button>
       </div>
 
       <button disabled={!canSubmit} onClick={onSubmit} className="w-full bg-sky-600 disabled:bg-slate-300 text-white font-bold py-3 rounded-xl">Submit to EMC Secretary</button>
@@ -609,10 +731,14 @@ export default function App() {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [recoveryMode, setRecoveryMode] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, sess) => setSession(sess));
+    const { data: sub } = supabase.auth.onAuthStateChange((event, sess) => {
+      if (event === "PASSWORD_RECOVERY") setRecoveryMode(true);
+      setSession(sess);
+    });
     return () => sub.subscription.unsubscribe();
   }, []);
 
@@ -623,6 +749,7 @@ export default function App() {
   }, [session]);
 
   if (loading) return <div className="min-h-screen flex items-center justify-center text-slate-400">Loading...</div>;
+  if (recoveryMode) return <ResetPasswordScreen onDone={() => setRecoveryMode(false)} />;
   if (!session) return <LoginScreen />;
   if (!profile) return (
     <div className="min-h-screen flex items-center justify-center text-center p-6">
